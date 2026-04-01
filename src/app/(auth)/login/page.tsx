@@ -7,6 +7,7 @@ import { useSignIn } from '@/hooks/api/auth.hooks';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
@@ -53,7 +54,7 @@ export default function LoginPage() {
             <Input
               id="email"
               type="email"
-              placeholder="name@buildstack.com"
+              placeholder="name@siteledger.com"
               className="h-12 bg-muted/50 border-none rounded-none text-sm placeholder:text-muted-foreground/30 focus-visible:bg-muted transition-colors"
               {...register('email')}
             />
@@ -71,15 +72,12 @@ export default function LoginPage() {
                 Forgot?
               </Link>
             </div>
-            <Input 
-              id="password" 
-              type="password" 
-              className="h-12 bg-muted/50 border-none rounded-none text-sm focus-visible:bg-muted transition-colors"
-              {...register('password')} 
+            <PasswordInput
+              id="password"
+              placeholder="Enter your password"
+              error={errors.password?.message}
+              {...register('password')}
             />
-            {errors.password && (
-              <p className="text-[10px] font-medium text-destructive mt-1">{errors.password.message}</p>
-            )}
           </div>
         </div>
 
@@ -90,7 +88,7 @@ export default function LoginPage() {
 
       <div className="pt-4 border-t border-border mt-2">
         <p className="text-[11px] text-muted-foreground italic flex items-center justify-center gap-2">
-          New to BuildStack?{' '}
+          New to SiteLedger?{' '}
           <Link href="/register" className="font-bold uppercase tracking-widest text-primary not-italic hover:underline underline-offset-4">
             Create Account
           </Link>

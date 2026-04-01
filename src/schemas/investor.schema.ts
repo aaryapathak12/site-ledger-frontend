@@ -23,6 +23,8 @@ export type UpdateInvestorInput = z.infer<typeof updateInvestorSchema>;
 export const transactionSchema = z.object({
   amount: z.number().positive('Amount must be positive'),
   note: z.string().optional(),
+  amountPaid: z.number().min(0, 'Must be positive').optional(),
+  paymentDate: z.string().optional(),
 });
 export type TransactionInput = z.infer<typeof transactionSchema>;
 
@@ -45,6 +47,9 @@ export interface Transaction {
   id: string;
   amount: number;
   note: string | null;
+  amountPaid: number;
+  paymentDate: string | null;
+  paymentStatus: 'PENDING' | 'PARTIAL' | 'COMPLETED';
   createdAt: string;
 }
 

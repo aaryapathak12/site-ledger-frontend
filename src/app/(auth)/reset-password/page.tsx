@@ -8,6 +8,7 @@ import { useResetPassword } from '@/hooks/api/auth.hooks';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Loader2, CheckCircle2 } from 'lucide-react';
@@ -117,20 +118,13 @@ function ResetPasswordForm() {
                 </div>
               )}
 
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="newPassword" className="text-[10px] font-bold tracking-[0.2em] uppercase text-muted-foreground/60">
-                  Secure Password
-                </Label>
-                <Input
-                  id="newPassword"
-                  type="password"
-                  className="h-12 bg-muted/50 border-none rounded-none text-sm focus-visible:bg-muted transition-colors"
-                  {...register('newPassword')}
-                />
-                {errors.newPassword && (
-                  <p className="text-[10px] font-medium text-destructive mt-1">{errors.newPassword.message}</p>
-                )}
-              </div>
+              <PasswordInput
+                id="newPassword"
+                label="Secure Password"
+                placeholder="Create your new password"
+                error={errors.newPassword?.message}
+                {...register('newPassword')}
+              />
             </div>
 
             <Button type="submit" className="h-12 rounded-none font-bold tracking-[0.2em] uppercase text-[10px] gap-3 bg-primary text-black hover:bg-primary/90 transition-all" disabled={isPending}>

@@ -23,7 +23,7 @@ export default function AuthLayout({
         {/* Top Header */}
         <div className="relative z-20 flex items-center justify-between">
           <Link href="/" className="flex flex-col gap-0.5 group">
-            <span className="text-xl font-serif tracking-tight group-hover:text-primary transition-colors">BuildStack</span>
+            <span className="text-xl font-serif tracking-tight group-hover:text-primary transition-colors">SiteLedger</span>
             <span className="text-[9px] tracking-[0.3em] font-bold text-white/40 uppercase">
               Technical Editorial
             </span>
@@ -92,7 +92,7 @@ export default function AuthLayout({
           )}
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-[9px] font-bold text-white/20 uppercase tracking-[0.2em]">
-            <span>&copy; 2026 BuildStack Inc. · All Rights Reserved</span>
+            <span>&copy; 2026 SiteLedger Inc. · All Rights Reserved</span>
             <div className="flex gap-8">
               <Link href="#" className="hover:text-white transition-colors">Privacy Policy</Link>
               <Link href="#" className="hover:text-white transition-colors">Terms of Use</Link>

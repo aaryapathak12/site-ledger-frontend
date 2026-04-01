@@ -102,7 +102,7 @@ export default function ForgotPasswordPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="name@buildstack.com"
+                  placeholder="name@siteledger.com"
                   className="h-12 bg-muted/50 border-none rounded-none text-sm placeholder:text-muted-foreground/30 focus-visible:bg-muted transition-colors"
                   {...register('email')}
                 />

@@ -67,10 +67,10 @@ export function Sidebar() {
         <div className="p-8 pb-10 flex items-center justify-between">
           <Link href="/" className="flex flex-col gap-0.5 group" onClick={close}>
             <span className="text-xl font-serif tracking-tight text-gray-900 dark:text-foreground group-hover:text-primary transition-colors">
-              BuildStack
+              SiteLedger
             </span>
             <span className="text-[9px] tracking-[0.3em] font-bold text-gray-400 dark:text-muted-foreground uppercase">
-              Technical Editorial
+              Construction Management
             </span>
           </Link>
           {/* Close button on mobile */}

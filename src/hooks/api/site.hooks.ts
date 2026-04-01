@@ -108,6 +108,15 @@ export const useExpenses = (siteId: string) => {
   });
 };
 
+export const useFundHistory = (siteId: string) => {
+  return useQuery({
+    queryKey: ['fund-history', siteId],
+    queryFn: () => siteService.getFundHistory(siteId),
+    retry: false,
+    enabled: !!siteId,
+  });
+};
+
 export const useAddExpense = (siteId: string, options?: { onSuccess?: () => void }) => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -123,7 +132,7 @@ export const useAddExpense = (siteId: string, options?: { onSuccess?: () => void
 export const useAddFund = (siteId: string, options?: { onSuccess?: () => void }) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (amount: number) => siteService.addFund(siteId, amount),
+    mutationFn: (data: { amount: number; note?: string }) => siteService.addFund(siteId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['site', siteId] });
       queryClient.invalidateQueries({ queryKey: ['company'] });
@@ -135,10 +144,27 @@ export const useAddFund = (siteId: string, options?: { onSuccess?: () => void })
 export const useWithdrawFund = (siteId: string, options?: { onSuccess?: () => void }) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (amount: number) => siteService.withdrawFund(siteId, amount),
+    mutationFn: (data: { amount: number; note?: string }) => siteService.withdrawFund(siteId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['site', siteId] });
       queryClient.invalidateQueries({ queryKey: ['company'] });
+      options?.onSuccess?.();
+    },
+  });
+};
+
+export const useUpdateExpensePayment = (siteId: string, options?: { onSuccess?: () => void }) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ expenseId, data }: { expenseId: string; data: { amount: number; paymentDate?: string; note?: string } }) => {
+      const res = await siteService.updateExpensePayment(siteId, expenseId, data);
+      return res;
+    },
+    onSuccess: () => {
+      // Use setQueriesData or invalidate. For critical UI we use removeQueries but invalidate is fine if we return correctly
+      queryClient.removeQueries({ queryKey: ['expenses', siteId] });
+      queryClient.invalidateQueries({ queryKey: ['expenses', siteId] });
+      queryClient.invalidateQueries({ queryKey: ['vendors'] }); // Since vendor transactions might update
       options?.onSuccess?.();
     },
   });

@@ -14,6 +14,12 @@ export const customerService = {
   updateCustomer: (siteId: string, flatId: string, customerId: string, data: UpdateCustomerInput) =>
     api.put(`/sites/${siteId}/flats/${flatId}/customer/${customerId}`, data),
 
+  recordPayment: (customerId: string, data: { amount: number; note?: string }) =>
+    api.patch(`/customers/${customerId}/payment`, data),
+
+  getPayments: (customerId: string) =>
+    api.get(`/customers/${customerId}/payments`),
+
   cancelBooking: (siteId: string, flatId: string, customerId: string) =>
     api.delete(`/sites/${siteId}/flats/${flatId}/customer/${customerId}`),
 };

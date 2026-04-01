@@ -58,6 +58,8 @@ export const createExpenseSchema = z.object({
   vendorId: z.string().optional(),
   description: z.string().optional(),
   amount: z.number().positive('Amount must be positive'),
+  amountPaid: z.number().min(0).optional(),
+  paymentDate: z.string().optional(),
 });
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
 
@@ -70,6 +72,9 @@ export interface Expense {
   vendorType: string | null;
   description: string | null;
   amount: number;
+  amountPaid: number;
+  paymentDate: string | null;
+  paymentStatus: 'PENDING' | 'PARTIAL' | 'COMPLETED';
   createdAt: string;
 }
 

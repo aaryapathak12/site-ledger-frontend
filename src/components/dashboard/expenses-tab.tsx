@@ -4,7 +4,8 @@ import { useState } from "react"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { createExpenseSchema, CreateExpenseInput, Expense } from "@/schemas/site.schema"
-import { useExpenses, useAddExpense } from "@/hooks/api/site.hooks"
+import { useExpenses, useAddExpense, useUpdateExpensePayment } from "@/hooks/api/site.hooks"
+import { RecordPaymentModal } from "@/components/dashboard/record-payment-modal"
 import { useVendors } from "@/hooks/api/vendor.hooks"
 import { Vendor } from "@/schemas/vendor.schema"
 import { VendorProfile } from "@/components/dashboard/vendor-profile"
@@ -43,7 +44,7 @@ function AddExpensePanel({
 
   const { register, handleSubmit, watch, control, formState: { errors } } = useForm<CreateExpenseInput>({
     resolver: zodResolver(createExpenseSchema),
-    defaultValues: { type: "GENERAL", amount: 0, reason: '', vendorId: '', description: '' },
+    defaultValues: { type: "GENERAL", amount: 0, amountPaid: 0, paymentDate: undefined, reason: '', vendorId: '', description: '' },
   })
 
   const expenseType = watch("type")
@@ -54,6 +55,8 @@ function AddExpensePanel({
       vendorId: data.type === "VENDOR" ? data.vendorId : undefined,
       reason: data.reason || undefined,
       description: data.description || undefined,
+      amountPaid: isNaN(data.amountPaid as number) ? 0 : data.amountPaid,
+      paymentDate: data.paymentDate ? new Date(data.paymentDate).toISOString() : undefined,
     }
     addExpense(payload)
   }
@@ -171,21 +174,52 @@ function AddExpensePanel({
               />
             </div>
 
-            {/* Amount */}
+            {/* Amount and Amount Paid Row */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">
+                  Total Amount (₹)
+                </Label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">₹</span>
+                  <Input
+                    type="number"
+                    min={0}
+                    className="h-11 pl-8 bg-muted border-none rounded-none text-sm"
+                    {...register("amount", { valueAsNumber: true })}
+                  />
+                </div>
+                {errors.amount && <p className="text-[10px] text-destructive">{errors.amount.message}</p>}
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">
+                  Amount Paid (₹)
+                </Label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">₹</span>
+                  <Input
+                    type="number"
+                    min={0}
+                    className="h-11 pl-8 bg-muted border-none rounded-none text-sm"
+                    {...register("amountPaid", { valueAsNumber: true })}
+                  />
+                </div>
+                {errors.amountPaid && <p className="text-[10px] text-destructive">{errors.amountPaid.message}</p>}
+              </div>
+            </div>
+
+            {/* Payment Date */}
             <div className="flex flex-col gap-1.5">
               <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">
-                Amount (₹)
+                Payment Date
               </Label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">₹</span>
-                <Input
-                  type="number"
-                  min={0}
-                  className="h-11 pl-8 bg-muted border-none rounded-none text-sm"
-                  {...register("amount", { valueAsNumber: true })}
-                />
-              </div>
-              {errors.amount && <p className="text-[10px] text-destructive">{errors.amount.message}</p>}
+              <Input
+                type="datetime-local"
+                className="h-11 bg-muted border-none rounded-none text-sm uppercase tracking-widest"
+                {...register("paymentDate")}
+              />
+              {errors.paymentDate && <p className="text-[10px] text-destructive">{errors.paymentDate.message}</p>}
             </div>
 
             {/* Remaining Fund */}
@@ -218,6 +252,8 @@ export function ExpensesTab({ siteId, remainingFund }: { siteId: string; remaini
   const { data, isLoading } = useExpenses(siteId)
   const [addOpen, setAddOpen] = useState(false)
   const [profileVendorId, setProfileVendorId] = useState<string | null>(null)
+  const [payExpense, setPayExpense] = useState<Expense | null>(null)
+  const { mutate: updatePayment, isPending: updatingPayment } = useUpdateExpensePayment(siteId, { onSuccess: () => setPayExpense(null) })
 
   if (isLoading) {
     return (
@@ -282,9 +318,9 @@ export function ExpensesTab({ siteId, remainingFund }: { siteId: string; remaini
             <div className="grid grid-cols-12 gap-4 px-6 py-3 bg-muted/30">
               <div className="col-span-2 text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50">Type</div>
               <div className="col-span-3 text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50">Reason / Description</div>
-              <div className="col-span-3 text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50">Vendor</div>
+              <div className="col-span-2 text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50">Vendor</div>
               <div className="col-span-2 text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50">Date</div>
-              <div className="col-span-2 text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50 text-right">Amount</div>
+              <div className="col-span-3 text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50 text-right">Payment Status</div>
             </div>
 
             {/* Rows */}
@@ -314,7 +350,7 @@ export function ExpensesTab({ siteId, remainingFund }: { siteId: string; remaini
                 </div>
 
                 {/* Vendor */}
-                <div className="col-span-3">
+                <div className="col-span-2">
                   {exp.vendorName ? (
                     <div>
                       <button onClick={() => exp.vendorId && setProfileVendorId(exp.vendorId)} className="text-sm text-primary hover:underline text-left">{exp.vendorName}</button>
@@ -334,9 +370,18 @@ export function ExpensesTab({ siteId, remainingFund }: { siteId: string; remaini
                   </span>
                 </div>
 
-                {/* Amount */}
-                <div className="col-span-2 text-right">
+                {/* Amount / Status */}
+                <div className="col-span-3 flex flex-col items-end gap-1 text-right">
                   <span className="text-sm font-serif text-red-500 tracking-tight">{formatINR(exp.amount)}</span>
+                  <div className="flex items-center gap-2">
+                    {exp.paymentStatus === 'COMPLETED' ? (
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 bg-green-500/10 text-green-600 border border-green-500/20">PAID</span>
+                    ) : exp.paymentStatus === 'PARTIAL' ? (
+                      <button onClick={() => setPayExpense(exp)} className="text-[9px] font-bold px-1.5 py-0.5 bg-yellow-500/10 text-yellow-600 border border-yellow-500/20 hover:bg-yellow-500/20 transition-colors cursor-pointer">PARTIAL ({formatINR(exp.amountPaid)}) — Pay</button>
+                    ) : (
+                      <button onClick={() => setPayExpense(exp)} className="text-[9px] font-bold px-1.5 py-0.5 bg-red-500/10 text-red-600 border border-red-500/20 hover:bg-red-500/20 transition-colors cursor-pointer">PENDING — Pay</button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -354,6 +399,22 @@ export function ExpensesTab({ siteId, remainingFund }: { siteId: string; remaini
 
       {profileVendorId && (
         <VendorProfile vendorId={profileVendorId} onClose={() => setProfileVendorId(null)} />
+      )}
+
+      {payExpense && (
+        <RecordPaymentModal
+          title={payExpense.reason || payExpense.description || payExpense.vendorName || 'Expense Payment'}
+          totalAmount={payExpense.amount}
+          currentlyPaid={payExpense.amountPaid}
+          entityType="expense"
+          entityId={payExpense.id}
+          siteId={siteId}
+          isPending={updatingPayment}
+          onClose={() => setPayExpense(null)}
+          onSubmit={(amount, paymentDate, note) => {
+            updatePayment({ expenseId: payExpense.id, data: { amount, paymentDate, note } })
+          }}
+        />
       )}
     </>
   )

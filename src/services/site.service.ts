@@ -17,11 +17,11 @@ export const siteService = {
   deleteSite: (id: string, keepCustomers = false) =>
     api.delete(`/sites/${id}`, { params: { keepCustomers: String(keepCustomers) } }),
 
-  addFund: (id: string, amount: number) =>
-    api.post(`/sites/${id}/fund`, { amount }),
+  addFund: (id: string, data: { amount: number; note?: string }) =>
+    api.post(`/sites/${id}/fund`, data),
 
-  withdrawFund: (id: string, amount: number) =>
-    api.post(`/sites/${id}/withdraw`, { amount }),
+  withdrawFund: (id: string, data: { amount: number; note?: string }) =>
+    api.post(`/sites/${id}/withdraw`, data),
 
   getFloors: (siteId: string) =>
     api.get(`/sites/${siteId}/floors`),
@@ -38,6 +38,12 @@ export const siteService = {
   getExpenses: (siteId: string) =>
     api.get(`/sites/${siteId}/expenses`),
 
+  getFundHistory: (siteId: string) =>
+    api.get(`/sites/${siteId}/fund-history`),
+
   addExpense: (siteId: string, data: import('@/schemas/site.schema').CreateExpenseInput) =>
     api.post(`/sites/${siteId}/expenses`, data),
+
+  updateExpensePayment: (siteId: string, expenseId: string, data: { amount: number; paymentDate?: string; note?: string }) =>
+    api.patch(`/sites/${siteId}/expenses/${expenseId}/payment`, data),
 };

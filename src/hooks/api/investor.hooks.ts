@@ -123,3 +123,19 @@ export const useReturnInvestment = (options?: { onSuccess?: () => void }) => {
     },
   });
 };
+
+export const useUpdateInvestorPayment = (investorId: string, options?: { onSuccess?: () => void }) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ transactionId, data }: { transactionId: string; data: { amount: number; paymentDate?: string; note?: string } }) =>
+      investorService.updateTransactionPayment(investorId, transactionId, data),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ['transactions', investorId] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', investorId] });
+      queryClient.invalidateQueries({ queryKey: ['investor'] });
+      queryClient.invalidateQueries({ queryKey: ['investors'] });
+      queryClient.invalidateQueries({ queryKey: ['siteInvestors'] });
+      options?.onSuccess?.();
+    },
+  });
+};

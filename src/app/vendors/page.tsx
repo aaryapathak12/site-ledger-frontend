@@ -7,12 +7,13 @@ import { DashboardShell } from '@/components/dashboard/dashboard-shell';
 import { VendorProfile } from '@/components/dashboard/vendor-profile';
 import { useVendors, useCreateVendor, useUpdateVendor, useDeleteVendor } from '@/hooks/api/vendor.hooks';
 import { createVendorSchema, CreateVendorInput, UpdateVendorInput, Vendor, VENDOR_TYPES } from '@/schemas/vendor.schema';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import {
-  Loader2, Plus, X, Phone, Mail, Pencil, Trash2, Users,
+  Loader2, Plus, Phone, Mail, Pencil, Trash2, Users, ArrowRight, X
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -96,55 +97,50 @@ function VendorForm({
   });
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Vendor Name</Label>
-        <Input placeholder="Enter vendor name" className="h-11 bg-muted border-none rounded-none text-sm" {...register('name')} />
-        {errors.name && <p className="text-[10px] text-destructive">{errors.name.message}</p>}
+    <>
+      <div className="flex-1 overflow-y-auto px-10 pb-10 flex flex-col gap-10">
+        <form id="vendor-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-8 mt-4">
+          <div className="flex flex-col gap-2">
+            <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Vendor Name</Label>
+            <Input placeholder="Enter vendor name" className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest placeholder:text-muted-foreground/30 focus-visible:bg-card focus-visible:ring-primary/20 text-foreground" {...register('name')} />
+            {errors.name && <p className="text-[10px] text-destructive">{errors.name.message}</p>}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Type</Label>
+            <select
+              {...register('type')}
+              className="h-12 bg-muted border-none text-[10px] px-3 outline-none focus:ring-2 focus:ring-primary font-bold tracking-widest"
+            >
+              {VENDOR_TYPES.map((t) => (
+                <option key={t} value={t}>{t.charAt(0) + t.slice(1).toLowerCase()}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-2">
+              <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Phone</Label>
+              <Input placeholder="+91" className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest placeholder:text-muted-foreground/30 focus-visible:bg-card focus-visible:ring-primary/20 text-foreground" {...register('phone')} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Email</Label>
+              <Input placeholder="vendor@email.com" className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest placeholder:text-muted-foreground/30 focus-visible:bg-card focus-visible:ring-primary/20 text-foreground" {...register('email')} />
+              {errors.email && <p className="text-[10px] text-destructive">{errors.email.message}</p>}
+            </div>
+          </div>
+        </form>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Type</Label>
-        <select
-          {...register('type')}
-          className="h-11 bg-muted border-none text-sm px-3 outline-none focus:ring-2 focus:ring-primary"
-        >
-          {VENDOR_TYPES.map((t) => (
-            <option key={t} value={t}>{t.charAt(0) + t.slice(1).toLowerCase()}</option>
-          ))}
-        </select>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-1.5">
-          <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Phone</Label>
-          <Input placeholder="+91" className="h-11 bg-muted border-none rounded-none text-sm" {...register('phone')} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Email</Label>
-          <Input placeholder="vendor@email.com" className="h-11 bg-muted border-none rounded-none text-sm" {...register('email')} />
-          {errors.email && <p className="text-[10px] text-destructive">{errors.email.message}</p>}
-        </div>
-      </div>
-
-      <div className="flex gap-3 pt-2">
-        <Button
-          type="submit"
-          disabled={isPending}
-          className="flex-1 h-12 rounded-none font-bold tracking-widest uppercase text-[10px] gap-2"
-        >
-          {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : submitLabel}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onCancel}
-          className="h-12 rounded-none font-bold tracking-widest uppercase text-[10px] px-6"
-        >
+      <div className="p-10 pt-6 border-t border-border flex items-center justify-between gap-6">
+        <SheetClose className="text-[10px] font-bold uppercase tracking-widest opacity-40 hover:opacity-100 transition-all px-4 py-2 text-foreground">
           Cancel
+        </SheetClose>
+        <Button form="vendor-form" type="submit" disabled={isPending} className="h-14 flex-1 bg-primary text-black font-bold text-[11px] tracking-[0.2em] uppercase hover:bg-primary/90 rounded-none gap-2">
+          {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>{submitLabel}</span><ArrowRight className="w-4 h-4" /></>}
         </Button>
       </div>
-    </form>
+    </>
   );
 }
 
@@ -366,7 +362,15 @@ export default function VendorsPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="lg:col-span-2 flex justify-end gap-1 pt-3 lg:pt-0 border-t lg:border-none border-border/50">
+                <div className="lg:col-span-2 flex justify-end gap-1 pt-3 lg:pt-0 border-t lg:border-none border-border/50 items-center">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-[9px] font-bold tracking-widest uppercase gap-1 text-primary hover:text-primary mr-1"
+                    onClick={() => setProfileVendorId(vendor.id)}
+                  >
+                    Transactions
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -392,34 +396,44 @@ export default function VendorsPage() {
     )}
   </div>
 
-      {/* Add Panel */}
+      {/* Add Sheet */}
       {addOpen && (
-        <SidePanel title="Add Vendor" subtitle="New Registration" onClose={() => setAddOpen(false)}>
-          <VendorForm
-            onSubmit={(data) => create({ ...data, email: data.email || undefined })}
-            onCancel={() => setAddOpen(false)}
-            isPending={creating}
-            submitLabel="Add Vendor"
-          />
-        </SidePanel>
+        <Sheet open={addOpen} onOpenChange={() => setAddOpen(false)}>
+          <SheetContent className="w-full sm:max-w-[500px] border-l border-border p-0 flex flex-col overflow-hidden bg-background">
+            <SheetHeader className="p-10 pb-6 flex-row justify-start items-center space-y-0">
+              <SheetTitle className="text-3xl font-serif tracking-tight text-foreground italic">Add Vendor</SheetTitle>
+            </SheetHeader>
+            <VendorForm
+              onSubmit={(data) => create({ ...data, email: data.email || undefined })}
+              onCancel={() => setAddOpen(false)}
+              isPending={creating}
+              submitLabel="Add Vendor"
+            />
+          </SheetContent>
+        </Sheet>
       )}
 
-      {/* Edit Panel */}
+      {/* Edit Sheet */}
       {editVendor && (
-        <SidePanel title={editVendor.name} subtitle="Edit Vendor" onClose={() => setEditVendor(null)}>
-          <VendorForm
-            defaultValues={{
-              name: editVendor.name,
-              type: editVendor.type,
-              phone: editVendor.phone ?? '',
-              email: editVendor.email ?? '',
-            }}
-            onSubmit={(data) => update({ id: editVendor.id, data: { ...data, email: data.email || undefined } })}
-            onCancel={() => setEditVendor(null)}
-            isPending={updating}
-            submitLabel="Update Vendor"
-          />
-        </SidePanel>
+        <Sheet open={!!editVendor} onOpenChange={() => setEditVendor(null)}>
+          <SheetContent className="w-full sm:max-w-[500px] border-l border-border p-0 flex flex-col overflow-hidden bg-background">
+            <SheetHeader className="p-10 pb-6 flex-row justify-start items-center space-y-0">
+              <SheetTitle className="text-3xl font-serif tracking-tight text-foreground italic">Edit Vendor</SheetTitle>
+            </SheetHeader>
+            <VendorForm
+              defaultValues={{
+                name: editVendor.name,
+                type: editVendor.type,
+                phone: editVendor.phone ?? '',
+                email: editVendor.email ?? '',
+              }}
+              onSubmit={(data) => update({ id: editVendor.id, data: { ...data, email: data.email || undefined } })}
+              onCancel={() => setEditVendor(null)}
+              isPending={updating}
+              submitLabel="Update Vendor"
+            />
+          </SheetContent>
+        </Sheet>
       )}
 
       {/* Delete Confirm */}
@@ -427,9 +441,9 @@ export default function VendorsPage() {
         <DeleteConfirm vendor={deleteVendor} onClose={() => setDeleteVendor(null)} />
       )}
 
-      {/* Vendor Profile */}
+      {/* Vendor Transactions */}
       {profileVendorId && (
-        <VendorProfile vendorId={profileVendorId} onClose={() => setProfileVendorId(null)} />
+        <VendorProfile vendorId={profileVendorId} vendorName={vendors.find(v => v.id === profileVendorId)?.name} onClose={() => setProfileVendorId(null)} />
       )}
     </DashboardShell>
   );

@@ -3,7 +3,8 @@
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useSiteInvestors, useCreateInvestor, useUpdateInvestor, useTransactions, useAddTransaction, useReturnInvestment } from "@/hooks/api/investor.hooks"
+import { useSiteInvestors, useCreateInvestor, useUpdateInvestor, useTransactions, useAddTransaction, useReturnInvestment, useUpdateInvestorPayment } from "@/hooks/api/investor.hooks"
+import { RecordPaymentModal } from "@/components/dashboard/record-payment-modal"
 import { useSite } from "@/hooks/api/site.hooks"
 import { createInvestorSchema, CreateInvestorInput, updateInvestorSchema, UpdateInvestorInput, transactionSchema, TransactionInput, Transaction } from "@/schemas/investor.schema"
 import { Button } from "@/components/ui/button"
@@ -28,6 +29,8 @@ function TxModal({ investor, onClose, totalProfit }: { investor: SiteInvestor; o
   const [apiError, setApiError] = useState<string | null>(null)
   const { mutate: addTx, isPending: adding } = useAddTransaction({ onSuccess: () => { setMode(null); setApiError(null) } })
   const { mutate: retTx, isPending: returning } = useReturnInvestment({ onSuccess: () => { setMode(null); setApiError(null) } })
+  const [payTx, setPayTx] = useState<Transaction | null>(null)
+  const { mutate: updatePayment, isPending: updatingPay } = useUpdateInvestorPayment(investor.id, { onSuccess: () => setPayTx(null) })
   const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm<TransactionInput>({ resolver: zodResolver(transactionSchema) })
 
   const txs: Transaction[] = data?.data?.transactions ?? []
@@ -50,6 +53,7 @@ function TxModal({ investor, onClose, totalProfit }: { investor: SiteInvestor; o
   }
 
   return (
+    <>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="bg-background border border-border max-w-lg w-full max-h-[80vh] flex flex-col animate-in zoom-in-95 duration-200">
         <div className="px-8 pt-8 pb-4 border-b border-border flex justify-between items-start">
@@ -61,15 +65,27 @@ function TxModal({ investor, onClose, totalProfit }: { investor: SiteInvestor; o
             <p className="text-sm text-muted-foreground italic text-center py-8">No transactions yet.</p>
           ) : (
             <div className="border border-border divide-y divide-border">
-              <div className="grid grid-cols-3 gap-4 px-4 py-2 bg-muted/30">
+              <div className="grid grid-cols-4 gap-4 px-4 py-2 bg-muted/30">
                 <span className="text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50">Date</span>
                 <span className="text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50">Amount</span>
+                <span className="text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50">Payment Status</span>
                 <span className="text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50">Note</span>
               </div>
               {txs.map(t => (
-                <div key={t.id} className="grid grid-cols-3 gap-4 px-4 py-3">
+                <div key={t.id} className="grid grid-cols-4 gap-4 px-4 py-3 items-center">
                   <span className="text-[10px] font-bold tracking-widest text-muted-foreground">{formatDate(t.createdAt)}</span>
-                  <span className={cn("text-sm font-sans font-bold", t.amount >= 0 ? "text-emerald-600" : "text-red-500")}>{t.amount >= 0 ? "+" : ""}{formatINR(t.amount)}</span>
+                  <div className="flex flex-col">
+                    <span className={cn("text-sm font-sans font-bold", t.amount >= 0 ? "text-emerald-600" : "text-red-500")}>{t.amount >= 0 ? "+" : ""}{formatINR(t.amount)}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {t.paymentStatus === 'COMPLETED' ? (
+                      <span className="text-[8px] font-bold px-1.5 py-0.5 bg-green-500/10 text-green-600 border border-green-500/20">PAID</span>
+                    ) : t.paymentStatus === 'PARTIAL' ? (
+                      <button onClick={() => setPayTx(t)} className="text-[8px] font-bold px-1.5 py-0.5 bg-yellow-500/10 text-yellow-600 border border-yellow-500/20 hover:bg-yellow-500/20 transition-colors cursor-pointer">PARTIAL ({formatINR(t.amountPaid)}) — Pay</button>
+                    ) : (
+                      <button onClick={() => setPayTx(t)} className="text-[8px] font-bold px-1.5 py-0.5 bg-red-500/10 text-red-600 border border-red-500/20 hover:bg-red-500/20 transition-colors cursor-pointer">PENDING — Pay</button>
+                    )}
+                  </div>
                   <span className="text-[10px] text-muted-foreground truncate">{t.note || "—"}</span>
                 </div>
               ))}
@@ -79,8 +95,13 @@ function TxModal({ investor, onClose, totalProfit }: { investor: SiteInvestor; o
             <form onSubmit={handleSubmit(d => {
               setApiError(null)
               const onError = (err: any) => setApiError(err?.error || err?.message || "Request failed")
-              if (mode === "invest") addTx({ investorId: investor.id, data: d }, { onError })
-              else retTx({ investorId: investor.id, data: d }, { onError })
+              const payload = {
+                ...d,
+                amountPaid: isNaN(d.amountPaid as number) ? 0 : d.amountPaid,
+                paymentDate: d.paymentDate ? new Date(d.paymentDate).toISOString() : undefined,
+              }
+              if (mode === "invest") addTx({ investorId: investor.id, data: payload }, { onError })
+              else retTx({ investorId: investor.id, data: payload }, { onError })
             })} className="mt-4 border border-border p-4 flex flex-col gap-3">
               <p className="text-[9px] font-bold tracking-widest uppercase text-muted-foreground/40">{mode === "invest" ? "New Investment" : "Return Investment"}</p>
 
@@ -102,13 +123,31 @@ function TxModal({ investor, onClose, totalProfit }: { investor: SiteInvestor; o
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <Label className="text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50 mb-1 block">Total Amount</Label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">₹</span>
-                    <Input type="number" min={0} placeholder="Amount" className="h-10 pl-8 bg-muted border-none rounded-none text-sm" {...register("amount", { valueAsNumber: true })} />
+                    <Input type="number" min={0} placeholder="Total" className="h-10 pl-8 bg-muted border-none rounded-none text-sm" {...register("amount", { valueAsNumber: true })} />
                   </div>
                   {errors.amount && <p className="text-[10px] text-destructive mt-1">{errors.amount.message}</p>}
                 </div>
-                <Input placeholder="Note" className="h-10 bg-muted border-none rounded-none text-sm" {...register("note")} />
+                <div>
+                  <Label className="text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50 mb-1 block">Amount Paid</Label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">₹</span>
+                    <Input type="number" min={0} placeholder="Paid" className="h-10 pl-8 bg-muted border-none rounded-none text-sm" {...register("amountPaid", { valueAsNumber: true })} />
+                  </div>
+                  {errors.amountPaid && <p className="text-[10px] text-destructive mt-1">{errors.amountPaid.message}</p>}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50 mb-1 block">Payment Date</Label>
+                  <Input type="datetime-local" className="h-10 bg-muted border-none rounded-none text-sm uppercase tracking-widest" {...register("paymentDate")} />
+                </div>
+                <div>
+                  <Label className="text-[9px] font-bold tracking-widest uppercase text-muted-foreground/50 mb-1 block">Note / Ref</Label>
+                  <Input placeholder="Note" className="h-10 bg-muted border-none rounded-none text-sm" {...register("note")} />
+                </div>
               </div>
               <div className="flex gap-2">
                 <Button type="submit" disabled={adding || returning} size="sm" className={cn("flex-1 h-9 rounded-none font-bold text-[9px] tracking-widest uppercase", mode === "return" ? "bg-red-500 hover:bg-red-600" : "")}>
@@ -147,6 +186,23 @@ function TxModal({ investor, onClose, totalProfit }: { investor: SiteInvestor; o
         </div>
       </div>
     </div>
+
+      {payTx && (
+        <RecordPaymentModal
+          title={`${investor.name} — ${payTx.note || 'Transaction'}`}
+          totalAmount={Math.abs(payTx.amount)}
+          currentlyPaid={payTx.amountPaid}
+          entityType="investor-transaction"
+          entityId={payTx.id}
+          investorId={investor.id}
+          isPending={updatingPay}
+          onClose={() => setPayTx(null)}
+          onSubmit={(amount, paymentDate, note) => {
+            updatePayment({ transactionId: payTx.id, data: { amount, paymentDate, note } })
+          }}
+        />
+      )}
+    </>
   )
 }
 

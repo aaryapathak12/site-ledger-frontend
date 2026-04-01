@@ -10,7 +10,7 @@ export function Header() {
 
   return (
     <header className="h-16 lg:h-20 border-b border-gray-100 bg-white dark:bg-background dark:border-border flex items-center justify-between px-4 sm:px-6 lg:px-10 shrink-0">
-      {/* Left: Hamburger + Title */}
+      {/* Left: Hamburger */}
       <div className="flex items-center gap-3">
         <button
           onClick={toggle}
@@ -19,9 +19,6 @@ export function Header() {
         >
           <Menu className="w-5 h-5" />
         </button>
-        <h1 className="text-lg sm:text-2xl font-serif text-gray-800 dark:text-foreground tracking-tight truncate">
-          BuildStack
-        </h1>
       </div>
 
       {/* Actions */}

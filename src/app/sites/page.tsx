@@ -227,7 +227,7 @@ function SiteCard({ site }: { site: Site }) {
         {/* Footer */}
         <div className="px-6 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 flex-wrap">
-            <FlatChip count={site.flatsSummary?.available ?? site.totalFlats} label="Available" color="text-foreground bg-muted" />
+            <FlatChip count={(site.flatsSummary?.available ?? site.totalFlats) ?? 0} label="Available" color="text-foreground bg-muted" />
             <FlatChip count={site.flatsSummary?.booked ?? 0} label="Booked" color="text-amber-600 bg-amber-500/10" />
             <FlatChip count={site.flatsSummary?.sold ?? 0} label="Sold" color="text-emerald-600 bg-emerald-500/10" />
           </div>

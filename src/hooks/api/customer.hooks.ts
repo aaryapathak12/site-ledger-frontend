@@ -35,6 +35,31 @@ export const useUpdateCustomer = (options?: { onSuccess?: () => void }) => {
   });
 };
 
+export const useRecordCustomerPayment = (options?: { onSuccess?: () => void }) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ customerId, data }: { customerId: string; data: { amount: number; note?: string } }) =>
+      customerService.recordPayment(customerId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['siteCustomers'] });
+      queryClient.invalidateQueries({ queryKey: ['allCustomers'] });
+      queryClient.invalidateQueries({ queryKey: ['customerPayments'] });
+      queryClient.invalidateQueries({ queryKey: ['floors'] });
+      queryClient.invalidateQueries({ queryKey: ['site'] });
+      queryClient.invalidateQueries({ queryKey: ['sites'] });
+      options?.onSuccess?.();
+    },
+  });
+};
+
+export const useCustomerPayments = (customerId: string) => {
+  return useQuery({
+    queryKey: ['customerPayments', customerId],
+    queryFn: () => customerService.getPayments(customerId),
+    enabled: !!customerId,
+  });
+};
+
 export const useCancelBooking = (options?: { onSuccess?: () => void }) => {
   const queryClient = useQueryClient();
   return useMutation({

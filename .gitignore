@@ -39,3 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Ignore the features doc
+features.md
+
+# Ignore implementation plans
+receipt_implementation_plan.md
+
+# Actionable Fixes
+react-query-caching-fix.md

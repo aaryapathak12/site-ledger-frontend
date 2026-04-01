@@ -7,7 +7,7 @@ import { DashboardShell } from '@/components/dashboard/dashboard-shell';
 import { FloorsFlatsTab } from '@/components/dashboard/floors-flats-tab';
 import { ExpensesTab } from '@/components/dashboard/expenses-tab';
 import { InvestorsTab } from '@/components/dashboard/investors-tab';
-import { useSite, useAddFund, useWithdrawFund } from '@/hooks/api/site.hooks';
+import { useSite, useAddFund, useWithdrawFund, useFundHistory } from '@/hooks/api/site.hooks';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -18,7 +18,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
-import { Loader2, Plus, ArrowUpRight, ChevronRight } from 'lucide-react';
+import { Loader2, Plus, ArrowUpRight, ChevronRight, History, ArrowDownLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 function formatINR(n: number) {
@@ -28,6 +28,7 @@ function formatINR(n: number) {
 // ── Add Fund Dialog ───────────────────────────────────
 function AddFundDialog({ siteId, onClose }: { siteId: string; onClose: () => void }) {
   const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
   const { mutate: addFund, isPending, error } = useAddFund(siteId, { onSuccess: onClose });
 
   return (
@@ -56,13 +57,22 @@ function AddFundDialog({ siteId, onClose }: { siteId: string; onClose: () => voi
               />
             </div>
           </div>
+          <div className="flex flex-col gap-2">
+            <Label className="text-[10px] font-bold tracking-[0.2em] uppercase text-muted-foreground/60">Note (Optional)</Label>
+            <Input
+              placeholder="e.g. Initial allocation"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="h-10 bg-muted border-none rounded-none text-sm focus-visible:bg-card"
+            />
+          </div>
         </div>
         <div className="px-8 pb-8 flex gap-3">
           <Button variant="outline" onClick={onClose} className="flex-1 rounded-none h-11 text-[10px] font-bold uppercase tracking-widest">
             Cancel
           </Button>
           <Button
-            onClick={() => addFund(Number(amount))}
+            onClick={() => addFund({ amount: Number(amount), note })}
             disabled={isPending || !amount || Number(amount) <= 0}
             className="flex-1 rounded-none h-11 text-[10px] font-bold uppercase tracking-widest gap-2"
           >
@@ -77,6 +87,7 @@ function AddFundDialog({ siteId, onClose }: { siteId: string; onClose: () => voi
 // ── Pull Fund Dialog ─────────────────────────────────
 function PullFundDialog({ siteId, remainingFund, onClose }: { siteId: string; remainingFund: number; onClose: () => void }) {
   const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
   const { mutate: withdraw, isPending, error } = useWithdrawFund(siteId, { onSuccess: onClose });
 
   return (
@@ -115,6 +126,15 @@ function PullFundDialog({ siteId, remainingFund, onClose }: { siteId: string; re
               Pull all ({formatINR(remainingFund)})
             </button>
           </div>
+          <div className="flex flex-col gap-2">
+            <Label className="text-[10px] font-bold tracking-[0.2em] uppercase text-muted-foreground/60">Note (Optional)</Label>
+            <Input
+              placeholder="e.g. Reclaiming excess budget"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="h-10 bg-muted border-none rounded-none text-sm focus-visible:bg-card"
+            />
+          </div>
           {error && (
             <p className="text-[10px] text-destructive font-bold">
               {typeof error === 'object' && error !== null && 'error' in error ? (error as any).error : 'Withdrawal failed'}
@@ -126,7 +146,7 @@ function PullFundDialog({ siteId, remainingFund, onClose }: { siteId: string; re
             Cancel
           </Button>
           <Button
-            onClick={() => withdraw(Number(amount))}
+            onClick={() => withdraw({ amount: Number(amount), note })}
             disabled={isPending || !amount || Number(amount) <= 0 || Number(amount) > remainingFund}
             variant="destructive"
             className="flex-1 rounded-none h-11 text-[10px] font-bold uppercase tracking-widest gap-2"
@@ -139,7 +159,71 @@ function PullFundDialog({ siteId, remainingFund, onClose }: { siteId: string; re
   );
 }
 
-// ── Fund Deployment Donut ────────────────────────────
+// ── Fund History Dialog ──────────────────────────────
+function FundHistoryDialog({ siteId, onClose }: { siteId: string; onClose: () => void }) {
+  const { data, isLoading } = useFundHistory(siteId);
+  const history = data?.data?.history || [];
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-2xl rounded-none border-border p-0 gap-0">
+        <DialogHeader className="px-8 pt-8 pb-4 border-b border-border">
+          <DialogTitle className="text-2xl font-serif tracking-tight flex items-center gap-3">
+            <History className="w-6 h-6 text-primary" />
+            Fund Allocation History
+          </DialogTitle>
+        </DialogHeader>
+        <div className="max-h-[60vh] overflow-y-auto">
+          {isLoading ? (
+            <div className="p-20 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-muted-foreground/20" /></div>
+          ) : history.length === 0 ? (
+            <div className="p-20 text-center text-xs font-bold tracking-widest uppercase text-muted-foreground/30">No history found</div>
+          ) : (
+            <div className="flex flex-col">
+              {history.map((record: any, i: number) => {
+                const isAllocation = record.type === 'ALLOCATION';
+                return (
+                  <div key={record.id} className={cn(
+                    "px-8 py-5 flex items-start justify-between border-b border-border/50 hover:bg-muted/30 transition-colors",
+                    i === history.length - 1 && "border-b-0"
+                  )}>
+                    <div className="flex gap-4">
+                      <div className={cn(
+                        "w-10 h-10 shrink-0 flex items-center justify-center rounded-none",
+                        isAllocation ? "bg-emerald-500/10 text-emerald-600" : "bg-red-500/10 text-red-600"
+                      )}>
+                        {isAllocation ? <Plus className="w-5 h-5" /> : <ArrowDownLeft className="w-5 h-5" />}
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">
+                          {new Date(record.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                        <span className="text-sm font-medium text-foreground">{record.note || (isAllocation ? 'Fund Allocated' : 'Fund Withdrawn')}</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className={cn(
+                        "text-lg font-sans font-bold",
+                        isAllocation ? "text-emerald-600" : "text-red-500"
+                      )}>
+                        {isAllocation ? '+' : '-'}{formatINR(record.amount)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div className="px-8 py-6 border-t border-border flex justify-end bg-muted/20">
+          <Button variant="outline" onClick={onClose} className="rounded-none h-10 text-[10px] font-bold uppercase tracking-widest">
+            Close History
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 function FundDeploymentChart({ allocated, expenses }: { allocated: number; expenses: number }) {
   const pct = allocated > 0 ? Math.min(100, (expenses / allocated) * 100) : 0;
   const data = [
@@ -191,6 +275,7 @@ export default function SiteDetailPage() {
   const { data, isLoading } = useSite(id);
   const [addFundOpen, setAddFundOpen] = useState(false);
   const [pullFundOpen, setPullFundOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'expenses' | 'floors' | 'investors'>('overview');
 
   if (isLoading) {
@@ -364,9 +449,15 @@ export default function SiteDetailPage() {
             </div>
 
             {/* Fund Deployment */}
-            <div className="border border-border p-6 flex flex-col gap-4 items-center justify-center">
+            <div className="border border-border p-6 flex flex-col gap-4 items-center justify-center relative">
               <p className="text-[9px] font-bold tracking-[0.3em] uppercase text-muted-foreground/40 self-start">Fund Deployment</p>
               <FundDeploymentChart allocated={site.allocatedFund} expenses={site.totalExpenses} />
+              <button 
+                onClick={() => setHistoryOpen(true)}
+                className="mt-4 flex items-center gap-2 text-[10px] font-bold tracking-widest uppercase text-primary hover:underline group"
+              >
+                <History className="w-3.5 h-3.5 transition-transform group-hover:rotate-12" /> View History
+              </button>
             </div>
 
           </div>
@@ -382,6 +473,7 @@ export default function SiteDetailPage() {
 
       {addFundOpen && <AddFundDialog siteId={site.id} onClose={() => setAddFundOpen(false)} />}
       {pullFundOpen && <PullFundDialog siteId={site.id} remainingFund={site.remainingFund} onClose={() => setPullFundOpen(false)} />}
+      {historyOpen && <FundHistoryDialog siteId={site.id} onClose={() => setHistoryOpen(false)} />}
     </DashboardShell>
   );
 }

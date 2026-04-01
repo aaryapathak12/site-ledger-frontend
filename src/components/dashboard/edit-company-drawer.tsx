@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { X, ArrowRight, Info } from "lucide-react"
+import { ArrowRight, Info } from "lucide-react"
 
 interface EditCompanyDrawerProps {
   isOpen: boolean
@@ -22,11 +22,8 @@ export function EditCompanyDrawer({ isOpen, onOpenChange }: EditCompanyDrawerPro
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:max-w-[500px] border-l border-border p-0 flex flex-col overflow-hidden bg-background">
-        <SheetHeader className="p-10 pb-6 flex-row justify-between items-center space-y-0">
+        <SheetHeader className="p-10 pb-6 flex-row justify-start items-center space-y-0">
           <SheetTitle className="text-3xl font-serif tracking-tight text-foreground italic">Edit Company</SheetTitle>
-          <SheetClose className="opacity-40 hover:opacity-100 transition-opacity text-foreground">
-            <X className="w-5 h-5" />
-          </SheetClose>
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto px-10 pb-10 flex flex-col gap-10">
@@ -57,7 +54,7 @@ export function EditCompanyDrawer({ isOpen, onOpenChange }: EditCompanyDrawerPro
 
         {/* Footer Actions */}
         <div className="p-10 pt-6 border-t border-border flex items-center justify-between gap-6">
-          <SheetClose className="text-[10px] font-bold uppercase tracking-widest opacity-40 hover:opacity-100 hover:bg-transparent transition-all px-4 py-2 border border-transparent text-foreground">
+          <SheetClose className="text-[10px] font-bold uppercase tracking-widest opacity-40 hover:opacity-100 transition-all px-4 py-2 text-foreground">
             Cancel
           </SheetClose>
           <Button className="h-14 flex-1 bg-primary text-black font-bold text-[11px] tracking-[0.2em] uppercase hover:bg-primary/90 rounded-none gap-2">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { DashboardShell } from '@/components/dashboard/dashboard-shell';
@@ -13,12 +13,13 @@ import {
   createInvestorSchema, CreateInvestorInput, updateInvestorSchema, UpdateInvestorInput,
   transactionSchema, TransactionInput, Investor, Transaction,
 } from '@/schemas/investor.schema';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import {
-  Loader2, Plus, X, Phone, Pencil, Trash2, ArrowDownLeft, ArrowUpRight, Eye,
+  Loader2, Plus, Phone, Pencil, Trash2, ArrowDownLeft, ArrowUpRight, Eye, ArrowRight, X
 } from 'lucide-react';
 
 function formatINR(n: number) { return '₹' + n.toLocaleString('en-IN'); }
@@ -29,25 +30,6 @@ function formatDate(iso: string) {
 const AVATAR_COLORS = ['bg-teal-600','bg-blue-600','bg-amber-500','bg-rose-600','bg-violet-600','bg-emerald-600'];
 function avatarColor(name: string) { return AVATAR_COLORS[(name.charCodeAt(0) + (name.charCodeAt(1) || 0)) % AVATAR_COLORS.length]; }
 function initials(name: string) { const p = name.trim().split(' '); return (p[0][0] + (p[1]?.[0] || '')).toUpperCase(); }
-
-// ── Side Panel ──────────────────────────────────────
-function Panel({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="flex-1 bg-black/20" onClick={onClose} />
-      <div className="w-full max-w-md bg-background border-l border-border flex flex-col h-full shadow-2xl animate-in slide-in-from-right duration-300 overflow-y-auto">
-        <div className="px-8 pt-8 pb-5 border-b border-border">
-          {subtitle && <p className="text-[9px] font-bold tracking-[0.3em] uppercase text-muted-foreground/40 mb-2">{subtitle}</p>}
-          <div className="flex items-start justify-between">
-            <h2 className="text-2xl font-serif tracking-tight text-foreground">{title}</h2>
-            <button onClick={onClose} className="text-muted-foreground/40 hover:text-foreground transition-colors"><X className="w-5 h-5" /></button>
-          </div>
-        </div>
-        <div className="px-8 py-6 flex-1">{children}</div>
-      </div>
-    </div>
-  );
-}
 
 // ── Add Investor Form ───────────────────────────────
 function AddInvestorForm({ onClose }: { onClose: () => void }) {
@@ -71,66 +53,75 @@ function AddInvestorForm({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
-      {/* Type Toggle */}
-      <Controller control={control} name="type" render={({ field }) => (
-        <div className="grid grid-cols-2 gap-3">
-          {(['EQUITY', 'FIXED_RATE'] as const).map((t) => (
-            <button key={t} type="button" onClick={() => field.onChange(t)}
-              className={cn('p-3 border-2 text-[10px] font-bold tracking-widest uppercase transition-all',
-                field.value === t ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-muted-foreground/30'
-              )}
-            >
-              {t === 'EQUITY' ? 'Equity (Site)' : 'Fixed Rate (Company)'}
-            </button>
-          ))}
-        </div>
-      )} />
-
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Full Name</Label>
-        <Input placeholder="Investor name" className="h-11 bg-muted border-none rounded-none text-sm" {...register('name')} />
-        {errors.name && <p className="text-[10px] text-destructive">{errors.name.message}</p>}
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Contact Number</Label>
-        <Input placeholder="+91 XXXXX XXXXX" className="h-11 bg-muted border-none rounded-none text-sm" {...register('phone')} />
-      </div>
-
-      {investorType === 'EQUITY' && (
-        <>
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Select Site</Label>
-            <select {...register('siteId')} className="h-11 bg-muted border-none text-sm px-3 outline-none focus:ring-2 focus:ring-primary">
-              <option value="">Choose site...</option>
-              {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Equity Percentage (%)</Label>
-            <div className="relative">
-              <Input type="number" step="0.01" min={0} max={100} className="h-11 bg-muted border-none rounded-none text-sm pr-8" {...register('equityPercentage', { valueAsNumber: true })} />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
+    <>
+      <div className="flex-1 overflow-y-auto px-10 pb-10 flex flex-col gap-10">
+        <form id="add-investor-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-8 mt-4">
+          {/* Type Toggle */}
+          <Controller control={control} name="type" render={({ field }) => (
+            <div className="grid grid-cols-2 gap-3">
+              {(['EQUITY', 'FIXED_RATE'] as const).map((t) => (
+                <button key={t} type="button" onClick={() => field.onChange(t)}
+                  className={cn('p-3 border-2 text-[10px] font-bold tracking-widest uppercase transition-all',
+                    field.value === t ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-muted-foreground/30'
+                  )}
+                >
+                  {t === 'EQUITY' ? 'Equity (Site)' : 'Fixed Rate (Company)'}
+                </button>
+              ))}
             </div>
-          </div>
-        </>
-      )}
+          )} />
 
-      {investorType === 'FIXED_RATE' && (
-        <div className="flex flex-col gap-1.5">
-          <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Fixed Rate (% per annum)</Label>
-          <div className="relative">
-            <Input type="number" step="0.01" min={0} className="h-11 bg-muted border-none rounded-none text-sm pr-8" {...register('fixedRate', { valueAsNumber: true })} />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
+          <div className="flex flex-col gap-2">
+            <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Full Name</Label>
+            <Input placeholder="Investor name" className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest placeholder:text-muted-foreground/30 focus-visible:bg-card focus-visible:ring-primary/20 text-foreground" {...register('name')} />
+            {errors.name && <p className="text-[10px] text-destructive">{errors.name.message}</p>}
           </div>
-        </div>
-      )}
 
-      <Button type="submit" disabled={isPending} className="h-12 rounded-none font-bold tracking-widest uppercase text-[10px] gap-2 mt-2">
-        {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Add Investor'}
-      </Button>
-    </form>
+          <div className="flex flex-col gap-2">
+            <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Contact Number</Label>
+            <Input placeholder="+91 XXXXX XXXXX" className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest placeholder:text-muted-foreground/30 focus-visible:bg-card focus-visible:ring-primary/20 text-foreground" {...register('phone')} />
+          </div>
+
+          {investorType === 'EQUITY' && (
+            <>
+              <div className="flex flex-col gap-2">
+                <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Select Site</Label>
+                <select {...register('siteId')} className="h-12 bg-muted border-none text-[10px] px-3 outline-none focus:ring-2 focus:ring-primary font-bold tracking-widest">
+                  <option value="">Choose site...</option>
+                  {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Equity Percentage (%)</Label>
+                <div className="relative">
+                  <Input type="number" step="0.01" min={0} max={100} className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest pr-8 focus-visible:bg-card focus-visible:ring-primary/20" {...register('equityPercentage', { valueAsNumber: true })} />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">%</span>
+                </div>
+              </div>
+            </>
+          )}
+
+          {investorType === 'FIXED_RATE' && (
+            <div className="flex flex-col gap-2">
+              <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Fixed Rate (% per annum)</Label>
+              <div className="relative">
+                <Input type="number" step="0.01" min={0} className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest pr-8 focus-visible:bg-card focus-visible:ring-primary/20" {...register('fixedRate', { valueAsNumber: true })} />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">%</span>
+              </div>
+            </div>
+          )}
+        </form>
+      </div>
+
+      <div className="p-10 pt-6 border-t border-border flex items-center justify-between gap-6">
+        <SheetClose className="text-[10px] font-bold uppercase tracking-widest opacity-40 hover:opacity-100 transition-all px-4 py-2 text-foreground">
+          Cancel
+        </SheetClose>
+        <Button form="add-investor-form" type="submit" disabled={isPending} className="h-14 flex-1 bg-primary text-black font-bold text-[11px] tracking-[0.2em] uppercase hover:bg-primary/90 rounded-none gap-2">
+          {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>Add Investor</span><ArrowRight className="w-4 h-4" /></>}
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -148,41 +139,51 @@ function UpdateInvestorForm({ investor, onClose }: { investor: Investor; onClose
   });
 
   return (
-    <form onSubmit={handleSubmit((data) => update({ id: investor.id, data }))} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Full Name</Label>
-        <Input className="h-11 bg-muted border-none rounded-none text-sm" {...register('name')} />
-        {errors.name && <p className="text-[10px] text-destructive">{errors.name.message}</p>}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Contact Number</Label>
-        <Input className="h-11 bg-muted border-none rounded-none text-sm" {...register('phone')} />
-      </div>
-      {investor.type === 'EQUITY' && (
-        <div className="flex flex-col gap-1.5">
-          <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Equity Percentage (%)</Label>
-          <div className="relative">
-            <Input type="number" step="0.01" min={0} max={100} className="h-11 bg-muted border-none rounded-none text-sm pr-8" {...register('equityPercentage', { valueAsNumber: true })} />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
+    <>
+      <div className="flex-1 overflow-y-auto px-10 pb-10 flex flex-col gap-10">
+        <form id="update-investor-form" onSubmit={handleSubmit((data) => update({ id: investor.id, data }))} className="flex flex-col gap-8 mt-4">
+          <div className="flex flex-col gap-2">
+            <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Full Name</Label>
+            <Input placeholder="Enter investor name" className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest placeholder:text-muted-foreground/30 focus-visible:bg-card focus-visible:ring-primary/20 text-foreground" {...register('name')} />
+            {errors.name && <p className="text-[10px] text-destructive">{errors.name.message}</p>}
           </div>
-        </div>
-      )}
-      {investor.type === 'FIXED_RATE' && (
-        <div className="flex flex-col gap-1.5">
-          <Label className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground/50">Fixed Rate (%)</Label>
-          <div className="relative">
-            <Input type="number" step="0.01" min={0} className="h-11 bg-muted border-none rounded-none text-sm pr-8" {...register('fixedRate', { valueAsNumber: true })} />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
+
+          <div className="flex flex-col gap-2">
+            <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Contact Number</Label>
+            <Input placeholder="+91" className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest placeholder:text-muted-foreground/30 focus-visible:bg-card focus-visible:ring-primary/20 text-foreground" {...register('phone')} />
           </div>
-        </div>
-      )}
-      <div className="flex gap-3 pt-2">
-        <Button type="submit" disabled={isPending} className="flex-1 h-12 rounded-none font-bold tracking-widest uppercase text-[10px]">
-          {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Update Investor'}
+
+          {investor.type === 'EQUITY' && (
+            <div className="flex flex-col gap-2">
+              <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Equity Percentage</Label>
+              <div className="relative">
+                <Input type="number" step="0.01" min={0} max={100} placeholder="0" className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest pr-8 placeholder:text-muted-foreground/30 focus-visible:bg-card focus-visible:ring-primary/20 text-foreground" {...register('equityPercentage', { valueAsNumber: true })} />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-bold">%</span>
+              </div>
+            </div>
+          )}
+
+          {investor.type === 'FIXED_RATE' && (
+            <div className="flex flex-col gap-2">
+              <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Fixed Rate</Label>
+              <div className="relative">
+                <Input type="number" step="0.01" min={0} placeholder="0" className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest pr-8 placeholder:text-muted-foreground/30 focus-visible:bg-card focus-visible:ring-primary/20 text-foreground" {...register('fixedRate', { valueAsNumber: true })} />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-bold">%</span>
+              </div>
+            </div>
+          )}
+        </form>
+      </div>
+
+      <div className="p-10 pt-6 border-t border-border flex items-center justify-between gap-6">
+        <SheetClose className="text-[10px] font-bold uppercase tracking-widest opacity-40 hover:opacity-100 transition-all px-4 py-2 text-foreground">
+          Cancel
+        </SheetClose>
+        <Button form="update-investor-form" type="submit" disabled={isPending} className="h-14 flex-1 bg-primary text-black font-bold text-[11px] tracking-[0.2em] uppercase hover:bg-primary/90 rounded-none gap-2">
+          {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>Update Investor</span><ArrowRight className="w-4 h-4" /></>}
         </Button>
-        <Button type="button" variant="outline" onClick={onClose} className="h-12 rounded-none font-bold tracking-widest uppercase text-[10px] px-6">Cancel</Button>
       </div>
-    </form>
+    </>
   );
 }
 
@@ -554,8 +555,26 @@ export default function InvestorsPage() {
         )}
       </div>
 
-      {addOpen && <Panel title="Add Investor" subtitle="New Registration" onClose={() => setAddOpen(false)}><AddInvestorForm onClose={() => setAddOpen(false)} /></Panel>}
-      {editInvestor && <Panel title="Update Investor" subtitle={`Ref: ${editInvestor.id.slice(-8).toUpperCase()}`} onClose={() => setEditInvestor(null)}><UpdateInvestorForm investor={editInvestor} onClose={() => setEditInvestor(null)} /></Panel>}
+      {addOpen && (
+        <Sheet open={addOpen} onOpenChange={() => setAddOpen(false)}>
+          <SheetContent className="w-full sm:max-w-[500px] border-l border-border p-0 flex flex-col overflow-hidden bg-background">
+            <SheetHeader className="p-10 pb-6 flex-row justify-start items-center space-y-0">
+              <SheetTitle className="text-3xl font-serif tracking-tight text-foreground italic">Add Investor</SheetTitle>
+            </SheetHeader>
+            <AddInvestorForm onClose={() => setAddOpen(false)} />
+          </SheetContent>
+        </Sheet>
+      )}
+      {editInvestor && (
+        <Sheet open={!!editInvestor} onOpenChange={() => setEditInvestor(null)}>
+          <SheetContent className="w-full sm:max-w-[500px] border-l border-border p-0 flex flex-col overflow-hidden bg-background">
+            <SheetHeader className="p-10 pb-6 flex-row justify-start items-center space-y-0">
+              <SheetTitle className="text-3xl font-serif tracking-tight text-foreground italic">Update Investor</SheetTitle>
+            </SheetHeader>
+            <UpdateInvestorForm investor={editInvestor} onClose={() => setEditInvestor(null)} />
+          </SheetContent>
+        </Sheet>
+      )}
       {txInvestor && <TransactionModal investor={txInvestor} onClose={() => setTxInvestor(null)} />}
       {deleteInvestor && <DeleteConfirm investor={deleteInvestor} onClose={() => setDeleteInvestor(null)} />}
     </DashboardShell>

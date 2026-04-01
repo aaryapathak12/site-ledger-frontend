@@ -25,14 +25,20 @@ export interface Vendor {
 export interface VendorProfile extends Vendor {
   totalExpenses: number;
   expenseCount: number;
+  totalPaid: number;
+  remainingBalance: number;
 }
 
 export interface VendorTransaction {
   id: string;
+  siteId: string;
   amount: number;
   description: string | null;
   reason: string | null;
   siteName: string | null;
+  amountPaid: number;
+  paymentDate: string | null;
+  paymentStatus: 'PENDING' | 'PARTIAL' | 'COMPLETED';
   createdAt: string;
 }
 
@@ -48,5 +54,5 @@ export interface VendorProfileResponse {
 
 export interface VendorTransactionsResponse {
   ok: boolean;
-  data: { transactions: VendorTransaction[]; totalPaid: number };
+  data: { transactions: VendorTransaction[]; totalPaid: number; totalBilled: number };
 }

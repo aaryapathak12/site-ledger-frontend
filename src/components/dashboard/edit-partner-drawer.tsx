@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from "@/comp
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { X, ArrowRight, Trash2, Loader2 } from "lucide-react"
+import { ArrowRight, Trash2, Loader2 } from "lucide-react"
 import { RemovePartnerDialog } from "./remove-partner-dialog"
 
 interface EditPartnerDrawerProps {
@@ -63,14 +63,9 @@ export function EditPartnerDrawer({ isOpen, onOpenChange, partner, totalPartners
         <SheetContent className="w-full sm:max-w-125 border-l border-border p-0 flex flex-col overflow-hidden bg-background">
           <SheetHeader className="p-10 pb-6 flex-row justify-between items-center space-y-0">
             <SheetTitle className="text-3xl font-serif tracking-tight text-foreground italic">Edit Partner</SheetTitle>
-            <div className="flex items-center gap-4">
-              <button onClick={() => setShowRemoveDialog(true)} className="p-2 text-muted-foreground/30 hover:text-red-500 transition-colors">
-                <Trash2 className="w-5 h-5" />
-              </button>
-              <SheetClose className="opacity-40 hover:opacity-100 transition-opacity text-foreground">
-                <X className="w-5 h-5" />
-              </SheetClose>
-            </div>
+            <button onClick={() => setShowRemoveDialog(true)} className="p-2 text-muted-foreground/30 hover:text-red-500 transition-colors">
+              <Trash2 className="w-5 h-5" />
+            </button>
           </SheetHeader>
 
           <div className="flex-1 overflow-y-auto px-10 pb-10 flex flex-col gap-10">
