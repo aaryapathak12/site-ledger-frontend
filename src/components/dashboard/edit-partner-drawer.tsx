@@ -11,22 +11,25 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ArrowRight, Trash2, Loader2 } from "lucide-react"
 import { RemovePartnerDialog } from "./remove-partner-dialog"
+import { cn } from "@/lib/utils"
 
 interface EditPartnerDrawerProps {
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   partner: Partner
   totalPartners: number
+  allPartners?: Partner[]
+  isOverEquityLimit?: boolean
 }
 
-export function EditPartnerDrawer({ isOpen, onOpenChange, partner, totalPartners }: EditPartnerDrawerProps) {
+export function EditPartnerDrawer({ isOpen, onOpenChange, partner, totalPartners, allPartners = [], isOverEquityLimit = false }: EditPartnerDrawerProps) {
   const [showRemoveDialog, setShowRemoveDialog] = useState(false)
 
   const { mutate: updatePartner, isPending, error } = useUpdatePartner({
     onSuccess: () => onOpenChange(false),
   })
 
-  const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<PartnerInput>({
+  const { register, handleSubmit, watch, reset, setValue, formState: { errors } } = useForm<PartnerInput>({
     resolver: zodResolver(partnerInputSchema),
     defaultValues: {
       name: partner.name,
@@ -53,6 +56,15 @@ export function EditPartnerDrawer({ isOpen, onOpenChange, partner, totalPartners
   const watchedAmount = watch('investmentAmount') ?? partner.investmentAmount
   const watchedStake = watch('stakePercentage') ?? partner.stakePercentage
 
+  // Calculate current total equity excluding this partner
+  const otherPartnersTotal = allPartners
+    .filter(p => p.id !== partner.id)
+    .reduce((sum, p) => sum + p.stakePercentage, 0)
+  
+  const currentTotalWithChange = otherPartnersTotal + watchedStake
+  const isCurrentOverLimit = currentTotalWithChange > 100
+  const maxAllowedStake = Math.max(0, 100 - otherPartnersTotal)
+
   const onSubmit = (data: PartnerInput) => {
     updatePartner({ id: partner.id, data: { ...data, email: data.email || undefined } })
   }
@@ -69,6 +81,21 @@ export function EditPartnerDrawer({ isOpen, onOpenChange, partner, totalPartners
           </SheetHeader>
 
           <div className="flex-1 overflow-y-auto px-10 pb-10 flex flex-col gap-10">
+            {/* Equity Warning */}
+            {(isOverEquityLimit || isCurrentOverLimit) && (
+              <div className="bg-destructive/10 border border-destructive/30 p-4 flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] font-bold text-destructive uppercase tracking-widest">⚠ Equity Limit Exceeded</span>
+                </div>
+                <p className="text-[10px] text-destructive font-medium leading-relaxed">
+                  {isOverEquityLimit 
+                    ? `Current total equity is over 100%. You must reduce this partner's stake to ${maxAllowedStake.toFixed(1)}% or less.`
+                    : `This change would make total equity ${currentTotalWithChange}%. Maximum allowed for this partner: ${maxAllowedStake.toFixed(1)}%.`
+                  }
+                </p>
+              </div>
+            )}
+
             <form id="edit-partner-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-8 mt-4">
               {error && (
                 <div className="bg-destructive/10 text-destructive text-[11px] font-bold p-3 tracking-wide">
@@ -103,26 +130,108 @@ export function EditPartnerDrawer({ isOpen, onOpenChange, partner, totalPartners
               </div>
 
               <div className="grid gap-2">
-                <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Equity Stake (%)</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Equity Stake (%)</Label>
+                  {isOverEquityLimit && (
+                    <span className="text-[8px] text-destructive font-bold uppercase tracking-widest">
+                      Max: {maxAllowedStake.toFixed(1)}%
+                    </span>
+                  )}
+                </div>
                 <div className="relative">
-                  <Input type="number" step="0.01" className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest focus-visible:bg-card focus-visible:ring-primary/20 text-foreground" {...register('stakePercentage', { valueAsNumber: true })} />
+                  <Input 
+                    type="number" 
+                    step="0.01" 
+                    max={isOverEquityLimit ? maxAllowedStake : undefined}
+                    className={cn(
+                      "h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest focus-visible:bg-card focus-visible:ring-primary/20 text-foreground",
+                      isCurrentOverLimit && "border border-destructive/50 text-destructive"
+                    )} 
+                    {...register('stakePercentage', { 
+                      valueAsNumber: true,
+                      max: isOverEquityLimit ? maxAllowedStake : undefined
+                    })} 
+                  />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">%</span>
                 </div>
                 {errors.stakePercentage && <p className="text-[10px] text-destructive">{errors.stakePercentage.message}</p>}
+                
+                {/* Quick Reduction Buttons */}
+                {isOverEquityLimit && partner.stakePercentage > maxAllowedStake && (
+                  <div className="flex flex-col gap-2 mt-3">
+                    <span className="text-[8px] text-muted-foreground uppercase tracking-widest font-bold">Quick Reduction</span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const currentValue = watchedStake
+                          const reductionAmount = currentValue - maxAllowedStake
+                          if (reductionAmount > 0) {
+                            // Set to max allowed
+                            setValue('stakePercentage', maxAllowedStake, { shouldValidate: true })
+                          }
+                        }}
+                        className="text-[8px] font-bold text-destructive uppercase tracking-widest border border-destructive/30 px-2 py-1 hover:bg-destructive/20 transition-colors"
+                      >
+                        Reduce to Max ({maxAllowedStake.toFixed(1)}%)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const currentValue = watchedStake
+                          const reduction = Math.min(5, currentValue - maxAllowedStake)
+                          if (reduction > 0) {
+                            setValue('stakePercentage', currentValue - reduction, { shouldValidate: true })
+                          }
+                        }}
+                        className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest border border-border px-2 py-1 hover:bg-muted transition-colors"
+                      >
+                        -5%
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </form>
 
             {/* Distribution Preview */}
-            <div className="border border-primary/20 bg-primary/5 p-8 flex flex-col gap-6 relative overflow-hidden">
-              <div className="absolute top-0 left-0 bottom-0 w-1 bg-primary" />
+            <div className={cn(
+              "border p-8 flex flex-col gap-6 relative overflow-hidden",
+              isCurrentOverLimit 
+                ? "border-destructive/30 bg-destructive/5" 
+                : "border-primary/20 bg-primary/5"
+            )}>
+              <div className={cn(
+                "absolute top-0 left-0 bottom-0 w-1",
+                isCurrentOverLimit ? "bg-destructive" : "bg-primary"
+              )} />
               <div className="flex flex-col gap-1">
-                <span className="text-[9px] tracking-[0.3em] font-bold text-primary uppercase">Live Distribution Preview</span>
+                <span className={cn(
+                  "text-[9px] tracking-[0.3em] font-bold uppercase",
+                  isCurrentOverLimit ? "text-destructive" : "text-primary"
+                )}>
+                  {isCurrentOverLimit ? "⚠ Over Limit" : "Live Distribution Preview"}
+                </span>
                 <div className="flex items-end justify-between mt-4">
                   <div className="flex flex-col gap-1">
                     <h4 className="text-2xl font-serif text-foreground tracking-tight">{watchedName}</h4>
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
                       ₹{Number(watchedAmount).toLocaleString('en-IN')} &middot; {watchedStake}%
                     </p>
+                    {isCurrentOverLimit && (
+                      <p className="text-[9px] text-destructive font-medium mt-1">
+                        Total would be {currentTotalWithChange}% (exceeds 100%)
+                      </p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[9px] text-muted-foreground uppercase tracking-widest font-bold">Total Equity</div>
+                    <div className={cn(
+                      "text-xl font-serif font-bold",
+                      isCurrentOverLimit ? "text-destructive" : "text-foreground"
+                    )}>
+                      {currentTotalWithChange}%
+                    </div>
                   </div>
                 </div>
               </div>
@@ -133,8 +242,22 @@ export function EditPartnerDrawer({ isOpen, onOpenChange, partner, totalPartners
             <SheetClose className="text-[10px] font-bold uppercase tracking-widest opacity-40 hover:opacity-100 transition-all px-4 py-2 text-foreground">
               Cancel
             </SheetClose>
-            <Button form="edit-partner-form" type="submit" disabled={isPending} className="h-14 flex-1 bg-primary text-black font-bold text-[11px] tracking-[0.2em] uppercase hover:bg-primary/90 rounded-none gap-2">
-              {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>Save Changes</span> <ArrowRight className="w-4 h-4" /></>}
+            <Button 
+              form="edit-partner-form" 
+              type="submit" 
+              disabled={isPending || isCurrentOverLimit} 
+              className={cn(
+                "h-14 flex-1 font-bold text-[11px] tracking-[0.2em] uppercase rounded-none gap-2 transition-all",
+                isCurrentOverLimit 
+                  ? "bg-muted text-muted-foreground cursor-not-allowed" 
+                  : "bg-primary text-black hover:bg-primary/90"
+              )}
+            >
+              {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 
+                isCurrentOverLimit ? 
+                  <span>Reduce Stake to Continue</span> :
+                  <><span>Save Changes</span> <ArrowRight className="w-4 h-4" /></>
+              }
             </Button>
           </div>
         </SheetContent>

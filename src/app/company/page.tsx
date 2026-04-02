@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Loader2, Plus, Mail, Phone, ArrowUpRight, Pencil, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Partner } from '@/schemas/company.schema';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const AVATAR_COLORS = [
   'bg-teal-600', 'bg-blue-600', 'bg-amber-500',
@@ -139,9 +140,6 @@ function WithdrawDialog({ availableFund, open, onClose }: { availableFund: numbe
   );
 }
 
-import { useCallback, useMemo } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
-
 function CompanySkeleton() {
   return (
     <div className="space-y-10">
@@ -198,11 +196,22 @@ export default function CompanyPage() {
   const [editPartner, setEditPartner] = useState<Partner | null>(null);
   const [editCompanyOpen, setEditCompanyOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [localPartners, setLocalPartners] = useState<Partner[]>([]);
+
+  // Sync local partners with API data
+  useEffect(() => {
+    if (companyData?.data?.partners) {
+      setLocalPartners(companyData.data.partners);
+    }
+  }, [companyData?.data?.partners]);
 
   // Memoize data processing
   const companyInfo = useMemo(() => {
     if (!companyData?.data?.company) return null;
-    const { company, partners, partner_fund, investor_fund, total_fund, available_fund } = companyData.data;
+    const { company, partners: apiPartners, partner_fund, investor_fund, total_fund, available_fund } = companyData.data;
+    
+    // Use local partners if they exist, otherwise use API partners
+    const currentPartners = localPartners.length > 0 ? localPartners : apiPartners;
     
     const estDateString = new Date(company.createdAt).toLocaleDateString('en-IN', {
       day: 'numeric', month: 'long', year: 'numeric',
@@ -215,11 +224,11 @@ export default function CompanyPage() {
       { label: 'Available Fund', value: available_fund, highlight: true },
     ];
 
-    const totalStake = partners.reduce((s, p) => s + p.stakePercentage, 0);
+    const totalStake = currentPartners.reduce((s: number, p: Partner) => s + p.stakePercentage, 0);
 
     return { 
       company, 
-      partners, 
+      partners: currentPartners, 
       partner_fund, 
       investor_fund, 
       total_fund, 
@@ -228,10 +237,14 @@ export default function CompanyPage() {
       stats,
       totalStake
     };
-  }, [companyData]);
+  }, [companyData, localPartners]);
 
   const handlePartnerClick = useCallback((partner: Partner) => {
     setEditPartner(partner);
+  }, []);
+
+  const handlePartnersUpdate = useCallback((updatedPartners: Partner[]) => {
+    setLocalPartners(updatedPartners);
   }, []);
 
   if (isLoading) {
@@ -384,7 +397,7 @@ export default function CompanyPage() {
 
           {/* Equity Chart */}
           <div className="lg:col-span-1">
-            <EquityChart partners={partners} />
+            <EquityChart partners={partners} onPartnersUpdate={handlePartnersUpdate} />
           </div>
         </div>
       </div>

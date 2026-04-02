@@ -9,6 +9,7 @@ import { ExpensesTab } from '@/components/dashboard/expenses-tab';
 import { InvestorsTab } from '@/components/dashboard/investors-tab';
 import { useSite, useAddFund, useWithdrawFund, useFundHistory } from '@/hooks/api/site.hooks';
 import { useSiteCustomers } from '@/hooks/api/customer.hooks';
+import { useCompany } from '@/hooks/api/company.hooks';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,6 +32,15 @@ function AddFundDialog({ siteId, onClose }: { siteId: string; onClose: () => voi
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const { mutate: addFund, isPending, error } = useAddFund(siteId, { onSuccess: onClose });
+  const { data: companyData } = useCompany();
+  const { data: siteData } = useSite(siteId);
+
+  // Company fund information
+  const companyFunds = companyData?.data;
+  const siteFunds = siteData?.data?.site;
+
+  const maxAvailableAmount = companyFunds?.available_fund || 0;
+  const canAddFullAmount = Number(amount || 0) <= maxAvailableAmount;
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -39,24 +49,67 @@ function AddFundDialog({ siteId, onClose }: { siteId: string; onClose: () => voi
           <DialogTitle className="text-2xl font-serif tracking-tight">Add Fund to Site</DialogTitle>
         </DialogHeader>
         <div className="px-8 py-6 flex flex-col gap-4">
+          {/* Company Fund Information */}
+          <div className="bg-muted/30 border border-border p-4 rounded-lg">
+            <h4 className="text-sm font-bold text-foreground mb-3">Company Fund Overview</h4>
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-xs text-muted-foreground">Total Fund</span>
+                <span className="text-sm font-bold">{formatINR(companyFunds?.total_fund || 0)}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-xs text-muted-foreground">Partner Fund</span>
+                <span className="text-sm font-bold">{formatINR(companyFunds?.partner_fund || 0)}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-xs text-muted-foreground">Investor Fund</span>
+                <span className="text-sm font-bold">{formatINR(companyFunds?.investor_fund || 0)}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-xs text-muted-foreground">Available Fund</span>
+                <span className="text-sm font-bold text-primary">{formatINR(maxAvailableAmount)}</span>
+              </div>
+              <div className="flex justify-between items-center pt-2 border-t border-border/50">
+                <span className="text-xs text-muted-foreground">Current Site Fund</span>
+                <span className="text-sm font-bold">{formatINR(siteFunds?.total_fund || 0)}</span>
+              </div>
+            </div>
+          </div>
+
           {error && (
             <div className="bg-destructive/10 text-destructive text-[11px] font-bold p-3">
               {typeof error === 'string' ? error : 'You have Less Funds'}
             </div>
           )}
           <div className="flex flex-col gap-2">
-            <Label className="text-[10px] font-bold tracking-[0.2em] uppercase text-muted-foreground/60">Amount (₹)</Label>
+            <Label className="text-[10px] font-bold tracking-[0.2em] uppercase text-muted-foreground/60">
+              Amount (₹) <span className="text-muted-foreground/50">Max: {formatINR(maxAvailableAmount)}</span>
+            </Label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">₹</span>
               <Input
                 type="number"
                 min={1}
+                max={maxAvailableAmount}
                 placeholder="0"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="h-12 pl-8 bg-muted border-none rounded-none text-sm focus-visible:bg-card"
+                className={cn(
+                  "h-12 pl-8 bg-muted border-none rounded-none text-sm focus-visible:bg-card",
+                  !canAddFullAmount && amount && "border border-destructive/50 text-destructive"
+                )}
               />
             </div>
+            {amount && !canAddFullAmount && (
+              <p className="text-[10px] text-destructive font-medium">
+                Amount exceeds available funds by {formatINR(Number(amount) - maxAvailableAmount)}
+              </p>
+            )}
+            {amount && Number(amount) > 0 && canAddFullAmount && (
+              <p className="text-[10px] text-emerald-600 font-medium">
+                ✓ Sufficient funds available
+              </p>
+            )}
           </div>
           <div className="flex flex-col gap-2">
             <Label className="text-[10px] font-bold tracking-[0.2em] uppercase text-muted-foreground/60">Note (Optional)</Label>
@@ -74,7 +127,7 @@ function AddFundDialog({ siteId, onClose }: { siteId: string; onClose: () => voi
           </Button>
           <Button
             onClick={() => addFund({ amount: Number(amount), note })}
-            disabled={isPending || !amount || Number(amount) <= 0}
+            disabled={isPending || !amount || Number(amount) <= 0 || !canAddFullAmount}
             className="flex-1 rounded-none h-11 text-[10px] font-bold uppercase tracking-widest gap-2"
           >
             {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Allocate Fund'}

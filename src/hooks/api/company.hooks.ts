@@ -58,6 +58,19 @@ export const useUpdatePartner = (options?: { onSuccess?: () => void }) => {
   });
 };
 
+export const useBatchUpdatePartners = (options?: { onSuccess?: () => void }) => {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: (partners: Array<{ id: string; data: PartnerInput }>) =>
+      Promise.all(partners.map(({ id, data }) => companyService.updatePartner(id, data))),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['company'] });
+      options?.onSuccess?.();
+    },
+  });
+};
+
 export const useDeletePartner = (options?: { onSuccess?: () => void }) => {
   const queryClient = useQueryClient();
   return useMutation({

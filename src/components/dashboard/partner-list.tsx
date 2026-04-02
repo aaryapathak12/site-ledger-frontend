@@ -5,15 +5,20 @@ import { Users, UserPlus, Phone, Mail, MoreVertical } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AddPartnerDrawer } from "./add-partner-drawer"
 import { EditPartnerDrawer } from "./edit-partner-drawer"
+import { cn } from "@/lib/utils"
 
 const partners = [
-  { id: 1, name: "Aditya Devkar", initials: "AD", email: "aditya@gaa-builders.in", phone: "+91 98765 43210", investment: "₹75,00,000", stake: "25%", color: "bg-primary" },
-  { id: 2, name: "Rohan Mehta", initials: "RM", email: "rohan.m@gaa-builders.in", phone: "+91 81234 56789", investment: "₹60,00,000", stake: "20%", color: "bg-blue-400 dark:bg-blue-500" },
-  { id: 3, name: "Priya Kapoor", initials: "PK", email: "priya.k@gaa-builders.in", phone: "+91 99987 76655", investment: "₹30,00,000", stake: "10%", color: "bg-orange-400 dark:bg-orange-500" },
+  { id: 1, name: "Aditya Devkar", initials: "AD", email: "aditya@gaa-builders.in", phone: "+91 98765 43210", investment: "₹75,00,000", stake: "25%", color: "bg-primary", stakePercentage: 25 },
+  { id: 2, name: "Rohan Mehta", initials: "RM", email: "rohan.m@gaa-builders.in", phone: "+91 81234 56789", investment: "₹60,00,000", stake: "20%", color: "bg-blue-400 dark:bg-blue-500", stakePercentage: 20 },
+  { id: 3, name: "Priya Kapoor", initials: "PK", email: "priya.k@gaa-builders.in", phone: "+91 99987 76655", investment: "₹30,00,000", stake: "10%", color: "bg-orange-400 dark:bg-orange-500", stakePercentage: 10 },
 ]
 
 export function PartnerList() {
   const [editingPartner, setEditingPartner] = useState<typeof partners[0] | null>(null)
+  
+  const totalStake = partners.reduce((sum, partner) => sum + partner.stakePercentage, 0)
+  const totalInvestment = "₹1,65,00,000" // This would be calculated from real data
+  const isOverLimit = totalStake > 100
 
   return (
     <div className="flex flex-col gap-6">
@@ -77,17 +82,35 @@ export function PartnerList() {
         ))}
 
         {/* Total Row */}
-        <div className="bg-muted/30 border border-border/50 p-6 flex items-center justify-between mt-2">
+        <div className={cn(
+          "border p-6 flex items-center justify-between mt-2",
+          isOverLimit 
+            ? "bg-destructive/10 border-destructive/30" 
+            : "bg-muted/30 border-border/50"
+        )}>
           <div className="flex items-center gap-6 flex-1">
-             <span className="text-[10px] tracking-[0.2em] font-bold text-muted-foreground uppercase px-4">Total</span>
+             <span className="text-[10px] tracking-[0.2em] font-bold uppercase px-4">
+               {isOverLimit ? "Total (Over Limit)" : "Total"}
+             </span>
           </div>
-          <div className="flex items-center gap-16 pr-10 text-foreground">
+          <div className={cn(
+            "flex items-center gap-16 pr-10",
+            isOverLimit ? "text-destructive" : "text-foreground"
+          )}>
              <div className="flex items-center gap-10 min-w-[340px] justify-end">
-               <span className="text-lg font-serif tracking-tight">₹1,85,00,000</span>
+               <span className="text-lg font-serif tracking-tight">{totalInvestment}</span>
                <div className="flex items-center gap-3">
-                 <span className="text-lg font-serif">100%</span>
+                 <span className={cn(
+                   "text-lg font-serif",
+                   isOverLimit && "text-destructive font-bold"
+                 )}>
+                   {totalStake}%
+                 </span>
                  <div className="w-12 h-1.5 bg-muted relative overflow-hidden">
-                   <div className="h-full bg-primary" style={{ width: '100%' }} />
+                   <div className={cn(
+                     "h-full transition-all duration-500",
+                     isOverLimit ? "bg-destructive" : "bg-primary"
+                   )} style={{ width: `${Math.min(totalStake, 100)}%` }} />
                  </div>
                </div>
              </div>

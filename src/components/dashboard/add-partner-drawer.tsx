@@ -9,13 +9,15 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ArrowRight, Loader2 } from "lucide-react"
+import { cn } from "@/lib/utils"
 
 interface AddPartnerDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  existingPartners?: { stakePercentage: number }[]
 }
 
-export function AddPartnerDrawer({ open, onOpenChange }: AddPartnerDrawerProps) {
+export function AddPartnerDrawer({ open, onOpenChange, existingPartners = [] }: AddPartnerDrawerProps) {
   const { mutate: addPartner, isPending, error } = useAddPartner({
     onSuccess: () => {
       onOpenChange(false)
@@ -32,6 +34,12 @@ export function AddPartnerDrawer({ open, onOpenChange }: AddPartnerDrawerProps) 
   const watchedAmount = watch('investmentAmount') || 0
   const watchedStake = watch('stakePercentage') || 0
 
+  // Calculate current total equity
+  const currentTotalEquity = existingPartners.reduce((sum, p) => sum + p.stakePercentage, 0)
+  const newTotalEquity = currentTotalEquity + watchedStake
+  const maxAllowedStake = Math.max(0, 100 - currentTotalEquity)
+  const wouldExceedLimit = newTotalEquity > 100
+
   const onSubmit = (data: PartnerInput) => {
     addPartner({ ...data, email: data.email || undefined })
   }
@@ -44,6 +52,19 @@ export function AddPartnerDrawer({ open, onOpenChange }: AddPartnerDrawerProps) 
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto px-10 pb-10 flex flex-col gap-10">
+          {/* Equity Warning */}
+          {wouldExceedLimit && (
+            <div className="bg-destructive/10 border border-destructive/30 p-4 flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[9px] font-bold text-destructive uppercase tracking-widest">⚠ Equity Limit Exceeded</span>
+              </div>
+              <p className="text-[10px] text-destructive font-medium leading-relaxed">
+                Current total equity: {currentTotalEquity}%. Adding this partner would make it {newTotalEquity}%. 
+                Maximum allowed stake: {maxAllowedStake.toFixed(1)}%
+              </p>
+            </div>
+          )}
+
           <form id="add-partner-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-8 mt-4">
             {error && (
               <div className="bg-destructive/10 text-destructive text-[11px] font-bold p-3 tracking-wide">
@@ -78,12 +99,35 @@ export function AddPartnerDrawer({ open, onOpenChange }: AddPartnerDrawerProps) 
             </div>
 
             <div className="grid gap-2">
-              <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Equity Stake (%)</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-[10px] tracking-widest uppercase opacity-40 font-bold text-foreground">Equity Stake (%)</Label>
+                <span className="text-[8px] text-muted-foreground font-bold uppercase tracking-widest">
+                  Max: {maxAllowedStake.toFixed(1)}%
+                </span>
+              </div>
               <div className="relative">
-                <Input type="number" step="0.01" placeholder="0.00" className="h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest placeholder:text-muted-foreground/30 focus-visible:bg-card focus-visible:ring-primary/20 text-foreground" {...register('stakePercentage', { valueAsNumber: true })} />
+                <Input 
+                  type="number" 
+                  step="0.01" 
+                  max={maxAllowedStake}
+                  placeholder="0.00" 
+                  className={cn(
+                    "h-12 bg-muted border-none rounded-none text-[10px] font-bold tracking-widest placeholder:text-muted-foreground/30 focus-visible:bg-card focus-visible:ring-primary/20 text-foreground",
+                    wouldExceedLimit && "border border-destructive/50 text-destructive"
+                  )} 
+                  {...register('stakePercentage', { 
+                    valueAsNumber: true,
+                    max: maxAllowedStake
+                  })} 
+                />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">%</span>
               </div>
               {errors.stakePercentage && <p className="text-[10px] text-destructive">{errors.stakePercentage.message}</p>}
+              {wouldExceedLimit && (
+                <p className="text-[9px] text-destructive font-medium">
+                  This would exceed 100% total equity
+                </p>
+              )}
             </div>
           </form>
 
@@ -108,8 +152,22 @@ export function AddPartnerDrawer({ open, onOpenChange }: AddPartnerDrawerProps) 
           <SheetClose className="text-[10px] font-bold uppercase tracking-widest opacity-40 hover:opacity-100 transition-all px-4 py-2 text-foreground">
             Cancel
           </SheetClose>
-          <Button form="add-partner-form" type="submit" disabled={isPending} className="h-14 flex-1 bg-primary text-black font-bold text-[11px] tracking-[0.2em] uppercase hover:bg-primary/90 rounded-none gap-2">
-            {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>Add Partner</span> <ArrowRight className="w-4 h-4" /></>}
+          <Button 
+            form="add-partner-form" 
+            type="submit" 
+            disabled={isPending || wouldExceedLimit} 
+            className={cn(
+              "h-14 flex-1 font-bold text-[11px] tracking-[0.2em] uppercase rounded-none gap-2 transition-all",
+              wouldExceedLimit 
+                ? "bg-muted text-muted-foreground cursor-not-allowed" 
+                : "bg-primary text-black hover:bg-primary/90"
+            )}
+          >
+            {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 
+              wouldExceedLimit ? 
+                <span>Reduce Stake to Continue</span> :
+                <><span>Add Partner</span> <ArrowRight className="w-4 h-4" /></>
+            }
           </Button>
         </div>
       </SheetContent>

@@ -3,6 +3,8 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts"
 import { cn } from "@/lib/utils"
 import { Partner } from "@/schemas/company.schema"
+import { EquityReallocation } from "./equity-reallocation"
+import { useState } from "react"
 
 const COLORS = [
   "var(--primary)",
@@ -15,11 +17,15 @@ const COLORS = [
 
 interface EquityChartProps {
   partners: Partner[]
+  onPartnersUpdate?: (partners: Partner[]) => void
 }
 
-export function EquityChart({ partners }: EquityChartProps) {
+export function EquityChart({ partners, onPartnersUpdate }: EquityChartProps) {
+  const [showReallocation, setShowReallocation] = useState(false)
+  
   const totalStake = partners.reduce((s, p) => s + p.stakePercentage, 0)
   const available = Math.max(0, 100 - totalStake)
+  const isOverLimit = totalStake > 100
 
   const data = [
     ...partners.map((p, i) => ({
@@ -69,7 +75,15 @@ export function EquityChart({ partners }: EquityChartProps) {
 
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <span className="text-[10px] tracking-[0.2em] font-bold text-muted-foreground uppercase">Distributed</span>
-          <span className="text-4xl font-sans font-bold text-foreground leading-tight">{totalStake}%</span>
+          <span className={cn(
+            "text-4xl font-sans font-bold leading-tight transition-all duration-300",
+            isOverLimit ? "text-destructive" : "text-foreground"
+          )}>
+            {totalStake}%
+          </span>
+          {isOverLimit && (
+            <span className="text-[8px] text-destructive font-bold mt-1">EXCEEDS 100%</span>
+          )}
         </div>
       </div>
 
@@ -94,6 +108,34 @@ export function EquityChart({ partners }: EquityChartProps) {
           </div>
         ))}
       </div>
+
+      {/* Equity Warning */}
+      {isOverLimit && (
+        <div className="bg-destructive/10 border border-destructive/30 p-4 flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-[9px] font-bold text-destructive uppercase tracking-widest">⚠ Equity Over-allocated</span>
+          </div>
+          <p className="text-[10px] text-destructive font-medium leading-relaxed">
+            Total equity ({totalStake}%) exceeds 100%. Use the reallocation tool below to adjust partner stakes.
+          </p>
+          <button
+            onClick={() => setShowReallocation(true)}
+            className="text-[9px] font-bold text-destructive uppercase tracking-widest border border-destructive/30 px-3 py-1 hover:bg-destructive/20 transition-colors mt-2"
+          >
+            Open Reallocation Tool
+          </button>
+        </div>
+      )}
+
+      {/* Reallocation Modal */}
+      <EquityReallocation
+        partners={partners}
+        isOpen={showReallocation}
+        onOpenChange={setShowReallocation}
+        onSave={(updatedPartners) => {
+          onPartnersUpdate?.(updatedPartners)
+        }}
+      />
     </div>
   )
 }

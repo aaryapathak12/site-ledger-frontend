@@ -105,24 +105,6 @@ export function CreateSiteDrawer({ open, onOpenChange }: CreateSiteDrawerProps) 
               </div>
             </div>
           </form>
-
-          {/* Blueprint Preview */}
-          {name && (
-            <div className="border border-primary/20 bg-primary/5 p-8 flex flex-col gap-6 relative overflow-hidden">
-              <div className="absolute top-0 left-0 bottom-0 w-[4px] bg-primary" />
-              <div className="flex flex-col gap-1">
-                <span className="text-[9px] tracking-[0.3em] font-bold text-primary uppercase">Blueprint Preview</span>
-                <div className="flex items-end justify-between mt-4">
-                  <div className="flex flex-col gap-1">
-                    <h4 className="text-2xl font-serif text-foreground tracking-tight">{name}</h4>
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-                      Slug: {toSlug(name)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         <div className="p-10 pt-6 border-t border-border flex items-center justify-between gap-6">
